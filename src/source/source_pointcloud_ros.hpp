@@ -215,12 +215,15 @@ private:
   ros::Publisher imu_pub_; 
 #endif
   std::string frame_id_;
+#ifdef ENABLE_IMU_DATA_PARSE
+  std::string imu_frame_id_;
+#endif
   bool send_by_rows_;
 };
 
 inline void DestinationPointCloudRos::init(const YAML::Node& config)
 {
-  yamlRead<bool>(config["ros"], 
+  yamlRead<bool>(config["ros"],
       "ros_send_by_rows", send_by_rows_, false);
 
   bool dense_points;
@@ -228,11 +231,11 @@ inline void DestinationPointCloudRos::init(const YAML::Node& config)
   if (dense_points)
     send_by_rows_ = false;
 
-  yamlRead<std::string>(config["ros"], 
+  yamlRead<std::string>(config["ros"],
       "ros_frame_id", frame_id_, "rslidar");
 
   std::string ros_send_topic;
-  yamlRead<std::string>(config["ros"], 
+  yamlRead<std::string>(config["ros"],
       "ros_send_point_cloud_topic", ros_send_topic, "rslidar_points");
 
 
@@ -240,8 +243,10 @@ inline void DestinationPointCloudRos::init(const YAML::Node& config)
   nh_ = std::unique_ptr<ros::NodeHandle>(new ros::NodeHandle());
   pub_ = nh_->advertise<sensor_msgs::PointCloud2>(ros_send_topic, 10);
 #ifdef ENABLE_IMU_DATA_PARSE
+  yamlRead<std::string>(config["ros"],
+      "ros_imu_frame_id", imu_frame_id_, frame_id_);
   std::string ros_send_imu_data_topic;
-  yamlRead<std::string>(config["ros"], 
+  yamlRead<std::string>(config["ros"],
       "ros_send_imu_data_topic", ros_send_imu_data_topic, "rslidar_imu_data");
   imu_pub_ = nh_->advertise<sensor_msgs::Imu>(ros_send_imu_data_topic, 1000);
 #endif
@@ -254,7 +259,7 @@ inline void DestinationPointCloudRos::sendPointCloud(const LidarPointCloudMsg& m
 #ifdef ENABLE_IMU_DATA_PARSE
 inline void DestinationPointCloudRos::sendImuData(const std::shared_ptr<ImuData> & data)
 {
-  imu_pub_.publish(toRosMsg(data, frame_id_));
+  imu_pub_.publish(toRosMsg(data, imu_frame_id_));
 }
 #endif
 }  // namespace lidar
@@ -445,12 +450,15 @@ private:
   rclcpp::Publisher<sensor_msgs::msg::Imu>::SharedPtr imu_pub_;
 #endif
   std::string frame_id_;
+#ifdef ENABLE_IMU_DATA_PARSE
+  std::string imu_frame_id_;
+#endif
   bool send_by_rows_;
 };
 
 inline void DestinationPointCloudRos::init(const YAML::Node& config)
 {
-  yamlRead<bool>(config["ros"], 
+  yamlRead<bool>(config["ros"],
       "ros_send_by_rows", send_by_rows_, false);
 
   bool dense_points;
@@ -458,11 +466,11 @@ inline void DestinationPointCloudRos::init(const YAML::Node& config)
   if (dense_points)
     send_by_rows_ = false;
 
-  yamlRead<std::string>(config["ros"], 
+  yamlRead<std::string>(config["ros"],
       "ros_frame_id", frame_id_, "rslidar");
 
   std::string ros_send_topic;
-  yamlRead<std::string>(config["ros"], 
+  yamlRead<std::string>(config["ros"],
       "ros_send_point_cloud_topic", ros_send_topic, "rslidar_points");
 
   size_t ros_queue_length;
@@ -473,14 +481,16 @@ inline void DestinationPointCloudRos::init(const YAML::Node& config)
   node_name << "rslidar_points_destination_" << node_index++;
 
   node_ptr_.reset(new rclcpp::Node(node_name.str()));
-  
+
   rclcpp::QoS qos = rclcpp::SensorDataQoS();
   qos.keep_last(ros_queue_length);
   pub_ = node_ptr_->create_publisher<sensor_msgs::msg::PointCloud2>(ros_send_topic, qos);
 
 #ifdef ENABLE_IMU_DATA_PARSE
+  yamlRead<std::string>(config["ros"],
+      "ros_imu_frame_id", imu_frame_id_, frame_id_);
   std::string ros_send_imu_data_topic;
-  yamlRead<std::string>(config["ros"], 
+  yamlRead<std::string>(config["ros"],
       "ros_send_imu_data_topic", ros_send_imu_data_topic, "rslidar_imu_data");
   imu_pub_ = node_ptr_->create_publisher<sensor_msgs::msg::Imu>(ros_send_imu_data_topic, 1000);
 #endif
@@ -494,7 +504,7 @@ inline void DestinationPointCloudRos::sendPointCloud(const LidarPointCloudMsg& m
 #ifdef ENABLE_IMU_DATA_PARSE
 inline void DestinationPointCloudRos::sendImuData(const std::shared_ptr<ImuData> & data)
 {
-  imu_pub_->publish(toRosMsg(data, frame_id_));
+  imu_pub_->publish(toRosMsg(data, imu_frame_id_));
 }
 #endif
 }  // namespace lidar
