@@ -270,6 +270,7 @@ inline void DestinationPointCloudRos::sendImuData(const std::shared_ptr<ImuData>
 #ifdef ROS2_FOUND
 #include <rclcpp/rclcpp.hpp>
 #include <sensor_msgs/point_cloud2_iterator.hpp>
+#include <sensor_msgs/msg/temperature.hpp>
 #ifdef ENABLE_IMU_DATA_PARSE
   #include <sensor_msgs/msg/imu.hpp>
 #endif
@@ -441,6 +442,7 @@ public:
 #ifdef ENABLE_IMU_DATA_PARSE
   virtual void sendImuData(const std::shared_ptr<ImuData> & data);
 #endif
+  virtual void sendTemperature(float temperature);
   virtual ~DestinationPointCloudRos() = default;
 
 private:
@@ -449,6 +451,7 @@ private:
 #ifdef ENABLE_IMU_DATA_PARSE
   rclcpp::Publisher<sensor_msgs::msg::Imu>::SharedPtr imu_pub_;
 #endif
+  rclcpp::Publisher<sensor_msgs::msg::Temperature>::SharedPtr temp_pub_;
   std::string frame_id_;
 #ifdef ENABLE_IMU_DATA_PARSE
   std::string imu_frame_id_;
@@ -486,6 +489,13 @@ inline void DestinationPointCloudRos::init(const YAML::Node& config)
   qos.keep_last(ros_queue_length);
   pub_ = node_ptr_->create_publisher<sensor_msgs::msg::PointCloud2>(ros_send_topic, qos);
 
+  // Lidar internal temperature (deg C). Published in-process by the driver, so
+  // no second consumer of the packet stream is needed.
+  std::string ros_send_temperature_topic;
+  yamlRead<std::string>(config["ros"],
+      "ros_send_temperature_topic", ros_send_temperature_topic, "/ascento/lidar/temperature");
+  temp_pub_ = node_ptr_->create_publisher<sensor_msgs::msg::Temperature>(ros_send_temperature_topic, 1);
+
 #ifdef ENABLE_IMU_DATA_PARSE
   yamlRead<std::string>(config["ros"],
       "ros_imu_frame_id", imu_frame_id_, frame_id_);
@@ -507,6 +517,15 @@ inline void DestinationPointCloudRos::sendImuData(const std::shared_ptr<ImuData>
   imu_pub_->publish(toRosMsg(data, imu_frame_id_));
 }
 #endif
+inline void DestinationPointCloudRos::sendTemperature(float temperature)
+{
+  sensor_msgs::msg::Temperature msg;
+  msg.header.stamp = node_ptr_->now();
+  msg.header.frame_id = frame_id_;
+  msg.temperature = temperature;
+  msg.variance = 0.0;  // unknown
+  temp_pub_->publish(msg);
+}
 }  // namespace lidar
 }  // namespace robosense
 

@@ -75,6 +75,11 @@ protected:
 #endif
   std::thread point_cloud_process_thread_;
   bool to_exit_process_;
+  // Publish the lidar temperature every Nth point-cloud frame (~1 Hz at the
+  // ~10 Hz frame rate). Temperature drifts slowly, so no need to publish it
+  // every frame.
+  int temperature_frame_counter_{0};
+  int temperature_decimation_{10};
 };
 
 SourceDriver::SourceDriver(SourceType src_type)
@@ -258,7 +263,20 @@ void SourceDriver::processPointCloud()
       continue;
     }
     sendPointCloud(msg);
-    
+
+    // Read the internal temperature off the decoder and publish it, decimated
+    // so it lands at ~1 Hz. getTemperature() just returns the cached value the
+    // decoder pulled from the MSOP header, so this is cheap and in-process.
+    if (++temperature_frame_counter_ >= temperature_decimation_)
+    {
+      temperature_frame_counter_ = 0;
+      float temperature = 0.0f;
+      if (driver_ptr_->getTemperature(temperature))
+      {
+        sendTemperature(temperature);
+      }
+    }
+
     free_point_cloud_queue_.push(msg);
   }
 }

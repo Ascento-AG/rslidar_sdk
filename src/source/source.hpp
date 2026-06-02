@@ -54,6 +54,10 @@ public:
 #ifdef ENABLE_IMU_DATA_PARSE
   virtual void sendImuData(const std::shared_ptr<ImuData>& msg) = 0;
 #endif
+  // Lidar internal temperature (deg C), decoded from the MSOP header. Default
+  // no-op so only sinks that care (the ROS point-cloud sink) implement it; no
+  // build flag needed since getTemperature() is always available.
+  virtual void sendTemperature(float /*temperature*/) {}
   virtual ~DestinationPointCloud() = default;
 };
 
@@ -96,6 +100,7 @@ protected:
 #ifdef ENABLE_IMU_DATA_PARSE
   void sendImuData(const std::shared_ptr<ImuData>& msg);
 #endif
+  void sendTemperature(float temperature);
   SourceType src_type_;
   std::vector<DestinationPointCloud::Ptr> pc_cb_vec_;
   std::vector<DestinationPacket::Ptr> pkt_cb_vec_;
@@ -141,6 +146,14 @@ inline void Source::sendImuData(const std::shared_ptr<ImuData>& msg)
   }
 }
 #endif
+
+inline void Source::sendTemperature(float temperature)
+{
+  for (auto iter : pc_cb_vec_)
+  {
+    iter->sendTemperature(temperature);
+  }
+}
 
 }  // namespace lidar
 }  // namespace robosense
